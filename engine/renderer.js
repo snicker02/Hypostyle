@@ -57,6 +57,29 @@ export class Renderer {
     if (!gl) throw new Error('WebGL is not available in this browser');
     this.canvas = canvas;
     this.gl = gl;
+    this.batches = new Map();
+    this._initGL();
+    // GPU context loss (phones reclaim it when the tab is backgrounded): stop drawing,
+    // then rebuild the program and re-upload every batch from its kept mesh on restore.
+    this.lost = false;
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this._initGL();
+      for (const b of this.batches.values()) {
+        b.pos = gl.createBuffer(); b.normal = gl.createBuffer(); b.color = gl.createBuffer();
+        if (b.mesh && b.count) this._fill(b, b.mesh);
+      }
+      this.lost = false;
+      if (this.onrestore) this.onrestore();
+    });
+    this.background = [0.055, 0.058, 0.070];
+    this.fog = [0.075, 0.080, 0.098];
+    this.viewProj = new Float32Array(16);
+    this.invViewProj = new Float32Array(16);
+  }
+
+  _initGL() {
+    const gl = this.gl;
     this.program = buildProgram(gl, VERT, FRAG);
     this.attrib = {
       pos: gl.getAttribLocation(this.program, 'aPos'),
@@ -72,11 +95,6 @@ export class Renderer {
       fogScale: gl.getUniformLocation(this.program, 'uFogScale'),
       eye: gl.getUniformLocation(this.program, 'uEye'),
     };
-    this.batches = new Map();
-    this.background = [0.055, 0.058, 0.070];
-    this.fog = [0.075, 0.080, 0.098];
-    this.viewProj = new Float32Array(16);
-    this.invViewProj = new Float32Array(16);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
@@ -101,14 +119,20 @@ export class Renderer {
       };
       this.batches.set(name, batch);
     }
-    upload(gl, batch.pos, mesh.positions);
-    upload(gl, batch.normal, mesh.normals || new Float32Array(mesh.positions.length));
-    upload(gl, batch.color, mesh.colors);
+    this._fill(batch, mesh);
     batch.count = mesh.positions.length / 3;
     batch.alpha = opts.alpha === undefined ? 1 : opts.alpha;
     batch.mode = opts.mode || 'triangles';
     batch.unlit = !!opts.unlit;
     batch.order = opts.order || 0;
+  }
+
+  _fill(batch, mesh) {
+    const gl = this.gl;
+    batch.mesh = mesh;
+    upload(gl, batch.pos, mesh.positions);
+    upload(gl, batch.normal, mesh.normals || new Float32Array(mesh.positions.length));
+    upload(gl, batch.color, mesh.colors);
   }
 
   clearBatch(name) {
@@ -129,6 +153,7 @@ export class Renderer {
 
   /** @param {{eye:number[], target:number[], fov:number, near:number, far:number}} camera */
   render(camera) {
+    if (this.lost) return;
     const gl = this.gl;
     const { w, h, aspect } = this.resize();
     gl.viewport(0, 0, w, h);

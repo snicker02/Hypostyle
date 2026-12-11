@@ -15,7 +15,7 @@ import {
   VoxelGrid, Palette, MATERIALS, meshGrid, raycastGrid, raycastPlane, rayFromNDC,
 } from './engine/blockcore/index.js';
 
-export const HYPOSTYLE_VERSION = '0.3.0';
+export const HYPOSTYLE_VERSION = '0.3.1';
 
 const $ = (id) => document.getElementById(id);
 const palette = new Palette();
@@ -49,6 +49,7 @@ let renderer;
 function boot() {
   try {
     renderer = new Renderer($('view'));
+    renderer.onrestore = () => { state.dirty = true; };
   } catch (err) {
     const fatal = $('fatal');
     fatal.style.display = 'grid';

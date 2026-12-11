@@ -1,4 +1,4 @@
-# Hypostyle v0.3.0
+# Hypostyle v0.3.1
 
 Procedural Minecraft Bedrock architecture from a crystallographic symmetry
 skeleton. You author one asymmetric unit; a space group expands it into
@@ -315,6 +315,9 @@ against an empty cell still turns the room into a thicket.
 `f` frame · `[` `]` move the work plane · `g` toggle the grid ·
 drag orbits · middle-drag or shift-drag pans · wheel zooms · `Esc` cancels a
 box.
+
+## Changelog
+- **0.3.1** — Survives GPU context loss: the 3D preview rebuilds its program and re-uploads every mesh when the browser restores the context (common on phones after switching apps).
 
 ## License
 
